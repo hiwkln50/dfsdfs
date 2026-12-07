@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WMS Core — Склад и заказы</title>
+  <style>
+    :root {
+      --bg: #f3f5f8;
+      --sidebar: #ffffff;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --hover: #f8fafc;
+      --accent: #1d4ed8;
+      --accent-soft: rgba(29, 78, 216, 0.1);
+      --ok: #059669;
+      --warn: #d97706;
+      --err: #dc2626;
+      --low-bg: rgba(217, 119, 6, 0.08);
+      --out-bg: rgba(220, 38, 38, 0.08);
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+    }
+
+    body.dark {
+      --bg: #090d16;
+      --sidebar: #0f172a;
+      --card: #111827;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #1e293b;
+      --hover: #1e293b;
+      --accent: #3b82f6;
+      --accent-soft: rgba(59, 130, 246, 0.16);
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --low-bg: rgba(245, 158, 11, 0.12);
+      --out-bg: rgba(239, 68, 68, 0.12);
+      --shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); transition: background .2s, color .2s; }
+
+    .app { display: flex; min-height: 100vh; }
+
+    .sidebar {
+      width: 248px;
+      background: var(--sidebar);
+      border-right: 1px solid var(--border);
+      padding: 20px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 6px;
+    }
+
+    .brand-title { font-size: 16px; font-weight: 800; letter-spacing: 0.3px; }
+    .brand-sub { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; margin-top: 2px; }
+
+    .theme-icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 16px;
+      line-height: 1;
+      padding: 0;
+    }
+    .theme-icon-btn:hover { background: var(--hover); }
+
+    .nav { display: flex; flex-direction: column; gap: 4px; }
+    .nav-btn {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .nav-btn:hover { background: var(--hover); color: var(--text); }
+    .nav-btn.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: rgba(59, 130, 246, 0.25);
+    }
+
+    .sidebar-foot {
+      margin-top: auto;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .main { flex: 1; padding: 24px 28px; max-width: 1320px; width: 100%; margin: 0 auto; }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .header h1 { margin: 0; font-size: 22px; font-weight: 700; }
+    .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .section { display: none; }
+    .section.active { display: block; }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); }
+    .kpi-val { font-size: 22px; font-weight: 800; margin-top: 6px; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 18px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 980px) {
+      .app { flex-direction: column; }
+      .sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border); }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+      margin-bottom: 18px;
+    }
+    .card h2 { margin: 0 0 14px; font-size: 16px; font-weight: 700; }
+
+    .row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; align-items: center; }
+    .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
+    input, select, button {
+      padding: 8px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 14px;
+    }
+    input, select { background: var(--card); color: var(--text); }
+    input.grow, select.grow { flex: 1; min-width: 150px; }
+
+    button {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { opacity: 0.92; }
+    button.btn-ok { background: var(--ok); border-color: var(--ok); padding: 5px 9px; font-size: 12px; }
+    button.btn-warn { background: var(--warn); border-color: var(--warn); padding: 5px 9px; font-size: 12px; color: #fff; }
+    button.btn-err { background: var(--err); border-color: var(--err); padding: 5px 9px; font-size: 12px; }
+    button.btn-ghost { background: transparent; color: var(--text); border-color: var(--border); }
+    button.btn-ghost:hover { background: var(--hover); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-top: 6px; }
+    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border); }
+    th { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    tr.low-row { background: var(--low-bg); }
+    tr.out-row { background: var(--out-bg); }
+
+    .badge {
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      display: inline-block;
+    }
+    .b-new { background: rgba(59, 130, 246, 0.16); color: #2563eb; }
+    .b-picking { background: rgba(245, 158, 11, 0.18); color: #d97706; }
+    .b-shipped { background: rgba(139, 92, 246, 0.18); color: #7c3aed; }
+    .b-done { background: rgba(16, 185, 129, 0.18); color: #059669; }
+    .b-canceled { background: rgba(239, 68, 68, 0.18); color: #dc2626; }
+    .b-init, .b-restock { background: rgba(16, 185, 129, 0.16); color: #059669; }
+    .b-sale { background: rgba(59, 130, 246, 0.16); color: #2563eb; }
+    .b-writeoff, .b-cancel_return { background: rgba(245, 158, 11, 0.18); color: #d97706; }
+
+    .msg { font-size: 13px; min-height: 18px; margin-top: 6px; }
+    .msg.err { color: var(--err); font-weight: 600; }
+    .msg.ok { color: var(--ok); font-weight: 600; }
+
+    .actions-inline { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .sku-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--muted); }
+    .calc-box {
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px dashed var(--border);
+      font-size: 13px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .bar-row { margin-bottom: 12px; }
+    .bar-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+    .bar-track { height: 8px; border-radius: 999px; background: var(--border); overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--accent); border-radius: 999px; }
+
+    .mini-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .mini-stat { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div>
+          <div class="brand-title">WMS Core</div>
+          <div class="brand-sub">Go + SQLite</div>
+        </div>
+        <button type="button" class="theme-icon-btn" id="themeBtn" onclick="toggleTheme()" title="Сменить тему" aria-label="Сменить тему">☾</button>
+      </div>
+
+      <nav class="nav">
+        <button type="button" class="nav-btn active" data-sec="dashboard" onclick="openSection('dashboard')">Дашборд</button>
+        <button type="button" class="nav-btn" data-sec="warehouse" onclick="openSection('warehouse')">Склад и номенклатура</button>
+        <button type="button" class="nav-btn" data-sec="orders" onclick="openSection('orders')">Заказы и отгрузка</button>
+        <button type="button" class="nav-btn" data-sec="tracking" onclick="openSection('tracking')">Трекинг и аудит</button>
+      </nav>
+
+      <div class="sidebar-foot">
+        Транзакционный учёт остатков, резервирование под заказы и журнал движений.
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="header">
+        <h1 id="pageTitle">Дашборд склада и продаж</h1>
+        <div class="header-actions">
+          <button type="button" class="btn-ghost" onclick="refreshAll()">Обновить данные</button>
+          <a href="/api/export/full.xls" style="text-decoration: none;">
+            <button type="button">Полный отчёт Excel</button>
+          </a>
+          <a href="/api/export/orders.csv" style="text-decoration: none;">
+            <button type="button" class="btn-ghost">Заказы CSV</button>
+          </a>
+          <a href="/api/export/products.csv" style="text-decoration: none;">
+            <button type="button" class="btn-ghost">Склад CSV</button>
+          </a>
+          <a href="/api/export/movements.csv" style="text-decoration: none;">
+            <button type="button" class="btn-ghost">Движения CSV</button>
+          </a>
+        </div>
+      </div>
+
+      <!-- 1. ДАШБОРД -->
+      <section id="sec-dashboard" class="section active">
+        <div class="kpis">
+          <div class="kpi">
+            <div class="kpi-label">Стоимость остатков (продажа)</div>
+            <div class="kpi-val" id="kpiStockValue">0 ₽</div>
+            <div class="kpi-sub" id="kpiStockCost">Себестоимость: 0 ₽</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Выручка (активные/выполн.)</div>
+            <div class="kpi-val" id="kpiRevenue">0 ₽</div>
+            <div class="kpi-sub" id="kpiProfit">Валовая маржа: 0 ₽</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Заказы в работе</div>
+            <div class="kpi-val" id="kpiOrdersCount">0</div>
+            <div class="kpi-sub" id="kpiAvgCheck">Средний чек: 0 ₽</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Позиции с низким остатком</div>
+            <div class="kpi-val" id="kpiLowStock" style="color: var(--warn);">0</div>
+            <div class="kpi-sub" id="kpiOutStock">Из них закончилось: 0</div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h2>Распределение стоимости склада по категориям</h2>
+            <div id="categoryBars"></div>
+          </div>
+          <div class="card">
+            <h2>Топ товаров по объёму продаж</h2>
+            <table>
+              <thead>
+                <tr>
+                  <th>Товар</th>
+                  <th>Продано</th>
+                  <th>Сумма</th>
+                </tr>
+              </thead>
+              <tbody id="topProductsBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Последние операции склада</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Время</th>
+                <th>Артикул</th>
+                <th>Товар</th>
+                <th>Операция</th>
+                <th>Изменение</th>
+                <th>Остаток</th>
+                <th>Примечание</th>
+              </tr>
+            </thead>
+            <tbody id="recentMovementsBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 2. СКЛАД И НОМЕНКЛАТУРА -->
+      <section id="sec-warehouse" class="section">
+        <div class="card">
+          <h2>Новая позиция номенклатуры</h2>
+          <form id="productForm">
+            <div class="row">
+              <input id="prodSku" placeholder="Артикул (напр. SKU-201)" style="width: 165px;" />
+              <input class="grow" id="prodName" placeholder="Наименование товара" required />
+              <input id="prodCategory" placeholder="Категория" style="width: 150px;" />
+              <input id="prodCost" type="number" step="0.01" min="0" placeholder="Себестоимость" style="width: 135px;" required />
+              <input id="prodPrice" type="number" step="0.01" min="0.01" placeholder="Цена продажи" style="width: 135px;" required />
+              <input id="prodStock" type="number" min="0" value="10" placeholder="Остаток" style="width: 105px;" required />
+              <button type="submit">Добавить</button>
+            </div>
+          </form>
+          <div class="msg" id="prodMsg"></div>
+        </div>
+
+        <div class="card">
+          <h2>Складские остатки и операции</h2>
+          <div class="toolbar">
+            <input class="grow" id="productSearch" placeholder="Поиск по артикулу, названию или категории..." />
+            <input id="customDelta" type="number" min="1" value="25" style="width: 105px;" title="Своё количество для прихода/списания" />
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Артикул</th>
+                <th>Товар</th>
+                <th>Категория</th>
+                <th>Себест. / Цена</th>
+                <th>Остаток</th>
+                <th>Управление остатком</th>
+              </tr>
+            </thead>
+            <tbody id="productsBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 3. ЗАКАЗЫ И ОТГРУЗКА -->
+      <section id="sec-orders" class="section">
+        <div class="card">
+          <h2>Оформление заказа и резервирование товара</h2>
+          <form id="orderForm">
+            <div class="row">
+              <input class="grow" id="customer" placeholder="Клиент / контрагент" required />
+              <select class="grow" id="productSelect" required onchange="updateOrderCalc()"></select>
+              <input id="quantity" type="number" min="1" value="1" style="width: 95px;" required oninput="updateOrderCalc()" />
+              <button type="submit">Создать заказ</button>
+            </div>
+          </form>
+          <div class="calc-box" id="orderCalcBox">
+            <span>Сумма заказа: <strong>0 ₽</strong></span>
+            <span>Маржа по заказу: <strong>0 ₽</strong></span>
+            <span>Доступно на складе: <strong>0 шт.</strong></span>
+          </div>
+          <div class="msg" id="orderMsg"></div>
+        </div>
+
+        <div class="card">
+          <h2>Реестр заказов</h2>
+          <div class="toolbar">
+            <input class="grow" id="orderSearch" placeholder="Поиск по клиенту, артикулу или товару..." />
+            <select id="statusFilter">
+              <option value="all">Все статусы</option>
+              <option value="new">Новый</option>
+              <option value="picking">В сборке</option>
+              <option value="shipped">Отгружен</option>
+              <option value="done">Выполнен</option>
+              <option value="canceled">Отменён</option>
+            </select>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Дата</th>
+                <th>Клиент</th>
+                <th>Товар</th>
+                <th>Кол-во</th>
+                <th>Сумма</th>
+                <th>Статус</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="ordersBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 4. ТРЕКИНГ И АУДИТ -->
+      <section id="sec-tracking" class="section">
+        <div class="card">
+          <h2>Карточка отслеживания товара</h2>
+          <div class="toolbar">
+            <select class="grow" id="trackSelect" onchange="loadTracking()"></select>
+            <button type="button" class="btn-ok" onclick="restockSelected(5)">+5 шт.</button>
+            <button type="button" class="btn-ok" onclick="restockSelected(10)">+10 шт.</button>
+          </div>
+          <div class="msg" id="trackMsg"></div>
+          <div class="mini-grid" id="trackSummary"></div>
+          <table>
+            <thead>
+              <tr>
+                <th>Время</th>
+                <th>Операция</th>
+                <th>Изменение</th>
+                <th>Остаток после</th>
+                <th>Примечание</th>
+              </tr>
+            </thead>
+            <tbody id="trackBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    let allProducts = [];
+    let allOrders = [];
+    let allMovements = [];
+
+    const sectionTitles = {
+      dashboard: "Дашборд склада и продаж",
+      warehouse: "Склад и номенклатура",
+      orders: "Заказы и отгрузка",
+      tracking: "Трекинг товара и аудит движений"
+    };
+
+    const statusMeta = {
+      new: ["Новый", "b-new"],
+      picking: ["В сборке", "b-picking"],
+      shipped: ["Отгружен", "b-shipped"],
+      done: ["Выполнен", "b-done"],
+      canceled: ["Отменён", "b-canceled"]
+    };
+
+    const actionMeta = {
+      init: ["Приёмка / старт", "b-init"],
+      restock: ["Пополнение", "b-restock"],
+      sale: ["Резерв / продажа", "b-sale"],
+      writeoff: ["Списание / брак", "b-writeoff"],
+      cancel_return: ["Возврат на склад", "b-cancel_return"]
+    };
+
+    function applyTheme(theme) {
+      const isDark = theme === "dark";
+      document.body.classList.toggle("dark", isDark);
+      document.getElementById("themeBtn").textContent = isDark ? "☀" : "☾";
+      localStorage.setItem("wms_theme", isDark ? "dark" : "light");
+    }
+
+    function toggleTheme() {
+      applyTheme(document.body.classList.contains("dark") ? "light" : "dark");
+    }
+
+    function openSection(sec) {
+      document.querySelectorAll(".section").forEach(el => el.classList.remove("active"));
+      document.querySelectorAll(".nav-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.sec === sec);
+      });
+      const target = document.getElementById("sec-" + sec);
+      if (target) target.classList.add("active");
+      document.getElementById("pageTitle").textContent = sectionTitles[sec] || "WMS Core";
+      if (sec === "tracking") loadTracking();
+      if (sec === "orders") updateOrderCalc();
+    }
+
+    function setMsg(id, text, isErr = false) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = text;
+      el.className = "msg " + (isErr ? "err" : "ok");
+    }
+
+    function fmtMoney(n) {
+      return `${Number(n || 0).toLocaleString("ru-RU", { maximumFractionDigits: 0 })} ₽`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    function renderDashboard() {
+      const stockSaleValue = allProducts.reduce((s, p) => s + p.price * p.stock, 0);
+      const stockCostValue = allProducts.reduce((s, p) => s + p.cost_price * p.stock, 0);
+
+      const activeOrders = allOrders.filter(o => o.status !== "canceled");
+      const revenue = activeOrders.reduce((s, o) => s + o.total, 0);
+      const profit = activeOrders.reduce((s, o) => s + (o.unit_price - o.cost_price) * o.quantity, 0);
+      const avgCheck = activeOrders.length ? revenue / activeOrders.length : 0;
+
+      const lowList = allProducts.filter(p => p.stock < 5);
+      const outList = allProducts.filter(p => p.stock === 0);
+
+      document.getElementById("kpiStockValue").textContent = fmtMoney(stockSaleValue);
+      document.getElementById("kpiStockCost").textContent = `Себестоимость: ${fmtMoney(stockCostValue)}`;
+      document.getElementById("kpiRevenue").textContent = fmtMoney(revenue);
+      document.getElementById("kpiProfit").textContent = `Валовая маржа: ${fmtMoney(profit)}`;
+      document.getElementById("kpiOrdersCount").textContent = String(activeOrders.length);
+      document.getElementById("kpiAvgCheck").textContent = `Средний чек: ${fmtMoney(avgCheck)}`;
+      document.getElementById("kpiLowStock").textContent = String(lowList.length);
+      document.getElementById("kpiOutStock").textContent = `Из них закончилось: ${outList.length}`;
+
+      const byCat = {};
+      for (const p of allProducts) {
+        const cat = p.category || "Общее";
+        byCat[cat] = (byCat[cat] || 0) + p.price * p.stock;
+      }
+      const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
+      const maxCat = Math.max(1, ...cats.map(([, v]) => v));
+      document.getElementById("categoryBars").innerHTML = cats.length
+        ? cats.map(([cat, val]) => {
+            const pct = Math.round((val / maxCat) * 100);
+            return `
+              <div class="bar-row">
+                <div class="bar-head">
+                  <span><strong>${escapeHtml(cat)}</strong></span>
+                  <span>${fmtMoney(val)}</span>
+                </div>
+                <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+              </div>
+            `;
+          }).join("")
+        : `<div style="color:var(--muted);font-size:13px;">Нет данных по категориям</div>`;
+
+      const salesMap = {};
+      for (const o of activeOrders) {
+        if (!salesMap[o.product_id]) {
+          salesMap[o.product_id] = { name: o.product_name, sku: o.sku, qty: 0, sum: 0 };
+        }
+        salesMap[o.product_id].qty += o.quantity;
+        salesMap[o.product_id].sum += o.total;
+      }
+      const topList = Object.values(salesMap).sort((a, b) => b.sum - a.sum).slice(0, 5);
+      document.getElementById("topProductsBody").innerHTML = topList.length
+        ? topList.map(item => `
+            <tr>
+              <td><div>${escapeHtml(item.name)}</div><span class="sku-code">${escapeHtml(item.sku)}</span></td>
+              <td><strong>${item.qty}</strong> шт.</td>
+              <td>${fmtMoney(item.sum)}</td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="3" style="color:var(--muted);">Активных продаж пока нет</td></tr>`;
+
+      document.getElementById("recentMovementsBody").innerHTML = allMovements.slice(0, 8).map(m => {
+        const [label, cls] = actionMeta[m.action_type] || [m.action_type, "b-new"];
+        const deltaStr = m.delta > 0 ? `+${m.delta}` : `${m.delta}`;
+        return `
+          <tr>
+            <td>${escapeHtml(m.created_at)}</td>
+            <td><span class="sku-code">${escapeHtml(m.sku)}</span></td>
+            <td>${escapeHtml(m.product_name)}</td>
+            <td><span class="badge ${cls}">${label}</span></td>
+            <td><strong>${deltaStr}</strong></td>
+            <td>${m.stock_after} шт.</td>
+            <td>${escapeHtml(m.note)}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderProducts() {
+      const q = document.getElementById("productSearch").value.trim().toLowerCase();
+      const filtered = allProducts.filter(p =>
+        p.name.toLowerCase().includes(q) ||
+        p.sku.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q)
+      );
+
+      document.getElementById("productsBody").innerHTML = filtered.map(p => {
+        const isOut = p.stock === 0;
+        const isLow = p.stock > 0 && p.stock < 5;
+        const rowClass = isOut ? "out-row" : (isLow ? "low-row" : "");
+        return `
+          <tr class="${rowClass}">
+            <td><span class="sku-code">${escapeHtml(p.sku)}</span></td>
+            <td><strong>${escapeHtml(p.name)}</strong></td>
+            <td>${escapeHtml(p.category)}</td>
+            <td>${fmtMoney(p.cost_price)} / <strong>${fmtMoney(p.price)}</strong></td>
+            <td><strong>${p.stock}</strong> шт.</td>
+            <td>
+              <div class="actions-inline">
+                <button type="button" class="btn-ok" onclick="restockProduct(${p.id}, 5)">+5</button>
+                <button type="button" class="btn-ok" onclick="restockProduct(${p.id}, 10)">+10</button>
+                <button type="button" class="btn-ghost" onclick="restockCustom(${p.id})">+Своё</button>
+                <button type="button" class="btn-warn" onclick="writeoffCustom(${p.id})">Брак</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      const orderSel = document.getElementById("productSelect");
+      const prevOrder = orderSel.value;
+      orderSel.innerHTML = allProducts.map(p => {
+        const st = p.stock === 0 ? "нет на складе" : `ост: ${p.stock} шт.`;
+        return `<option value="${p.id}">${escapeHtml(p.sku)} — ${escapeHtml(p.name)} (${st})</option>`;
+      }).join("");
+      if (prevOrder && allProducts.some(p => String(p.id) === prevOrder)) orderSel.value = prevOrder;
+
+      const trackSel = document.getElementById("trackSelect");
+      const prevTrack = trackSel.value;
+      trackSel.innerHTML = allProducts.map(p =>
+        `<option value="${p.id}">${escapeHtml(p.sku)} — ${escapeHtml(p.name)} (${p.stock} шт.)</option>`
+      ).join("");
+      if (prevTrack && allProducts.some(p => String(p.id) === prevTrack)) trackSel.value = prevTrack;
+
+      updateOrderCalc();
+    }
+
+    function updateOrderCalc() {
+      const pid = Number(document.getElementById("productSelect").value);
+      const qty = Math.max(1, Number(document.getElementById("quantity").value) || 1);
+      const prod = allProducts.find(p => p.id === pid);
+      const box = document.getElementById("orderCalcBox");
+      if (!prod) {
+        box.innerHTML = `<span>Сумма заказа: <strong>0 ₽</strong></span><span>Маржа: <strong>0 ₽</strong></span><span>Остаток: <strong>0 шт.</strong></span>`;
+        return;
+      }
+      const total = prod.price * qty;
+      const margin = (prod.price - prod.cost_price) * qty;
+      box.innerHTML = `
+        <span>Сумма заказа: <strong>${fmtMoney(total)}</strong></span>
+        <span>Маржа по заказу: <strong>${fmtMoney(margin)}</strong></span>
+        <span>Доступно на складе: <strong>${prod.stock} шт.</strong></span>
+      `;
+    }
+
+    function renderOrders() {
+      const q = document.getElementById("orderSearch").value.trim().toLowerCase();
+      const stFilter = document.getElementById("statusFilter").value;
+
+      const filtered = allOrders.filter(o => {
+        const okSt = stFilter === "all" || o.status === stFilter;
+        const okQ = !q ||
+          o.customer.toLowerCase().includes(q) ||
+          o.product_name.toLowerCase().includes(q) ||
+          o.sku.toLowerCase().includes(q);
+        return okSt && okQ;
+      });
+
+      document.getElementById("ordersBody").innerHTML = filtered.map(o => {
+        const [label, cls] = statusMeta[o.status] || [o.status, "b-new"];
+        return `
+          <tr>
+            <td>${o.id}</td>
+            <td><span class="sku-code">${escapeHtml(o.created_at)}</span></td>
+            <td><strong>${escapeHtml(o.customer)}</strong></td>
+            <td><div>${escapeHtml(o.product_name)}</div><span class="sku-code">${escapeHtml(o.sku)}</span></td>
+            <td>${o.quantity}</td>
+            <td><strong>${fmtMoney(o.total)}</strong></td>
+            <td>
+              <div class="actions-inline">
+                <span class="badge ${cls}">${label}</span>
+                <select onchange="changeOrderStatus(${o.id}, this.value)">
+                  <option value="new" ${o.status === "new" ? "selected" : ""}>Новый</option>
+                  <option value="picking" ${o.status === "picking" ? "selected" : ""}>В сборке</option>
+                  <option value="shipped" ${o.status === "shipped" ? "selected" : ""}>Отгружен</option>
+                  <option value="done" ${o.status === "done" ? "selected" : ""}>Выполнен</option>
+                  <option value="canceled" ${o.status === "canceled" ? "selected" : ""}>Отменён</option>
+                </select>
+              </div>
+            </td>
+            <td>
+              <button type="button" class="btn-err" onclick="deleteOrder(${o.id})">Удалить</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function loadTracking() {
+      const pid = Number(document.getElementById("trackSelect").value);
+      const summaryEl = document.getElementById("trackSummary");
+      const bodyEl = document.getElementById("trackBody");
+      if (!pid) {
+        summaryEl.innerHTML = "";
+        bodyEl.innerHTML = "";
+        return;
+      }
+
+      const prod = allProducts.find(p => p.id === pid);
+      const res = await fetch(`/api/movements?product_id=${pid}`);
+      const moves = await res.json();
+
+      const added = moves.filter(m => m.delta > 0).reduce((s, m) => s + m.delta, 0);
+      const removed = moves.filter(m => m.delta < 0).reduce((s, m) => s + Math.abs(m.delta), 0);
+
+      summaryEl.innerHTML = `
+        <div class="mini-stat"><div class="kpi-label">Остаток</div><div class="kpi-val">${prod ? prod.stock : 0} шт.</div></div>
+        <div class="mini-stat"><div class="kpi-label">Приходы / возвраты</div><div class="kpi-val" style="color:var(--ok);">+${added} шт.</div></div>
+        <div class="mini-stat"><div class="kpi-label">Списания / продажи</div><div class="kpi-val" style="color:var(--warn);">-${removed} шт.</div></div>
+        <div class="mini-stat"><div class="kpi-label">Записей в журнале</div><div class="kpi-val">${moves.length}</div></div>
+      `;
+
+      bodyEl.innerHTML = moves.map(m => {
+        const [label, cls] = actionMeta[m.action_type] || [m.action_type, "b-new"];
+        const dStr = m.delta > 0 ? `+${m.delta}` : `${m.delta}`;
+        return `
+          <tr>
+            <td>${escapeHtml(m.created_at)}</td>
+            <td><span class="badge ${cls}">${label}</span></td>
+            <td><strong>${dStr}</strong></td>
+            <td>${m.stock_after} шт.</td>
+            <td>${escapeHtml(m.note)}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function refreshAll() {
+      const [pRes, oRes, mRes] = await Promise.all([
+        fetch("/api/products"),
+        fetch("/api/orders"),
+        fetch("/api/movements")
+      ]);
+      allProducts = await pRes.json();
+      allOrders = await oRes.json();
+      allMovements = await mRes.json();
+
+      renderProducts();
+      renderOrders();
+      renderDashboard();
+      if (document.getElementById("sec-tracking").classList.contains("active")) {
+        await loadTracking();
+      }
+    }
+
+    async function restockProduct(id, amount, note = "") {
+      const res = await fetch(`/api/products/${id}/restock`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amount, note })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = data.error || `Ошибка HTTP ${res.status}`;
+        setMsg("prodMsg", err, true);
+        setMsg("trackMsg", err, true);
+        return;
+      }
+      const ok = `Пополнено +${amount} шт. (${data.sku} ${data.name}) -> остаток ${data.stock} шт.`;
+      setMsg("prodMsg", ok);
+      setMsg("trackMsg", ok);
+      await refreshAll();
+    }
+
+    async function restockCustom(id) {
+      const amt = Math.max(1, Number(document.getElementById("customDelta").value) || 1);
+      await restockProduct(id, amt, `Приёмка партии +${amt} шт.`);
+    }
+
+    async function writeoffCustom(id) {
+      const amt = Math.max(1, Number(document.getElementById("customDelta").value) || 1);
+      const res = await fetch(`/api/products/${id}/writeoff`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amount: amt, reason: "Брак / инвентаризация" })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setMsg("prodMsg", data.error || `Ошибка HTTP ${res.status}`, true);
+        return;
+      }
+      setMsg("prodMsg", `Списано ${amt} шт. (${data.name}) -> остаток ${data.stock} шт.`);
+      await refreshAll();
+    }
+
+    async function restockSelected(amount) {
+      const pid = Number(document.getElementById("trackSelect").value);
+      if (pid) await restockProduct(pid, amount);
+    }
+
+    async function changeOrderStatus(id, status) {
+      const res = await fetch(`/api/orders/${id}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setMsg("orderMsg", data.error || "Ошибка смены статуса", true);
+        return;
+      }
+      await refreshAll();
+    }
+
+    async function deleteOrder(id) {
+      const res = await fetch(`/api/orders/${id}`, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setMsg("orderMsg", data.error || "Ошибка удаления", true);
+        return;
+      }
+      setMsg("orderMsg", `Заказ #${id} удалён`);
+      await refreshAll();
+    }
+
+    document.getElementById("productForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        sku: document.getElementById("prodSku").value,
+        name: document.getElementById("prodName").value,
+        category: document.getElementById("prodCategory").value,
+        cost_price: Number(document.getElementById("prodCost").value),
+        price: Number(document.getElementById("prodPrice").value),
+        stock: Number(document.getElementById("prodStock").value)
+      };
+      const res = await fetch("/api/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setMsg("prodMsg", data.error || "Ошибка добавления", true);
+        return;
+      }
+      e.target.reset();
+      document.getElementById("prodStock").value = 10;
+      setMsg("prodMsg", `Добавлен ${data.sku} — «${data.name}»`);
+      await refreshAll();
+    });
+
+    document.getElementById("orderForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        customer: document.getElementById("customer").value,
+        product_id: Number(document.getElementById("productSelect").value),
+        quantity: Number(document.getElementById("quantity").value)
+      };
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setMsg("orderMsg", data.error || "Ошибка оформления", true);
+        return;
+      }
+      document.getElementById("customer").value = "";
+      document.getElementById("quantity").value = 1;
+      setMsg("orderMsg", `Создан заказ #${data.id} на ${fmtMoney(data.total)}`);
+      await refreshAll();
+    });
+
+    document.getElementById("productSearch").addEventListener("input", renderProducts);
+    document.getElementById("orderSearch").addEventListener("input", renderOrders);
+    document.getElementById("statusFilter").addEventListener("change", renderOrders);
+
+    applyTheme(localStorage.getItem("wms_theme") || "light");
+    refreshAll();
+  </script>
+</body>
+</html>
